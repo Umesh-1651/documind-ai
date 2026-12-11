@@ -1,9 +1,13 @@
 
 import { useRef, useState } from "react";
-import { FileText, Upload, Send, Bot, User, Loader2, Sparkles, X } from "lucide-react";
+import {
+  FileText, Upload, Send, Bot, User, Loader2,
+  Sparkles, X, ChevronDown, ChevronUp, BookOpen
+} from "lucide-react";
 import "./App.css";
 
-const API = "http://localhost:5000";
+const API =
+  import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 export default function App() {
   const [document, setDocument] = useState(null);
@@ -12,11 +16,16 @@ export default function App() {
   const [messages, setMessages] = useState([]);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState("");
+  const [expandedSources, setExpandedSources] = useState({});
   const fileRef = useRef(null);
 
   async function handleUpload(file) {
     if (!file) return;
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
       setError("Please select a PDF file.");
       return;
     }
@@ -34,6 +43,7 @@ export default function App() {
         method: "POST",
         body: formData,
       });
+
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Upload failed.");
 
@@ -47,11 +57,17 @@ export default function App() {
 
   async function handleAsk(e) {
     e.preventDefault();
+
     if (!question.trim() || !document?.documentId || asking) return;
 
     const currentQuestion = question.trim();
     setQuestion("");
-    setMessages((prev) => [...prev, { role: "user", text: currentQuestion }]);
+
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", text: currentQuestion },
+    ]);
+
     setAsking(true);
     setError("");
 
@@ -68,10 +84,14 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not get an answer.");
 
-      setMessages((prev) => [...prev, {
-        role: "assistant",
-        text: data.answer || "No answer was returned.",
-      }]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          text: data.answer || "No answer was returned.",
+          sources: data.sources || [],
+        },
+      ]);
     } catch (err) {
       setError(err.message || "Could not connect to the server.");
     } finally {
@@ -83,7 +103,15 @@ export default function App() {
     setDocument(null);
     setMessages([]);
     setError("");
+    setExpandedSources({});
     if (fileRef.current) fileRef.current.value = "";
+  }
+
+  function toggleSources(index) {
+    setExpandedSources((prev) => ({
+      ...prev,
+      [index]: !prev[index],
+    }));
   }
 
   return (
@@ -97,9 +125,14 @@ export default function App() {
       </header>
 
       <section className="hero">
-        <div className="eyebrow"><Sparkles size={14} /> INTELLIGENT DOCUMENT ASSISTANT</div>
+        <div className="eyebrow">
+          <Sparkles size={14} /> INTELLIGENT DOCUMENT ASSISTANT
+        </div>
         <h1>Your documents.<br /><span>Understood.</span></h1>
-        <p>Upload a PDF and ask questions. Get clear answers grounded in your document, powered by Retrieval-Augmented Generation.</p>
+        <p>
+          Upload a PDF and ask questions. Get clear answers grounded in your
+          document, powered by Retrieval-Augmented Generation.
+        </p>
       </section>
 
       <section className="workspace">
@@ -119,7 +152,9 @@ export default function App() {
                 handleUpload(e.dataTransfer.files[0]);
               }}
             >
-              {uploading ? <Loader2 className="spin" size={30} /> : <Upload size={30} />}
+              {uploading
+                ? <Loader2 className="spin" size={30} />
+                : <Upload size={30} />}
               <strong>{uploading ? "Processing your PDF..." : "Drop your PDF here"}</strong>
               <span>or click to browse files</span>
               <input
@@ -127,7 +162,10 @@ export default function App() {
                 type="file"
                 accept=".pdf,application/pdf"
                 hidden
-                onChange={(e) => handleUpload(e.target.files[0])}
+                onChange={(e) => {
+                  handleUpload(e.target.files[0]);
+                  e.target.value = "";
+                }}
               />
               <small>PDF files only · Up to 10 MB</small>
             </div>
@@ -136,10 +174,19 @@ export default function App() {
               <div className="pdf-icon"><FileText size={25} /></div>
               <div className="file-info">
                 <strong>{document.filename}</strong>
-                <span>{document.pages} page(s) · {document.characters} characters · {document.chunks ?? "Ready"} chunk(s)</span>
+                <span>
+                  {document.pages} page(s) · {document.characters} characters ·
+                  {" "}{document.chunks ?? "Ready"} chunk(s)
+                </span>
                 <span className="file-ready">✓ Successfully processed</span>
               </div>
-              <button className="icon-button" onClick={removeDocument} title="Remove document"><X size={18} /></button>
+              <button
+                className="icon-button"
+                onClick={removeDocument}
+                title="Remove document"
+              >
+                <X size={18} />
+              </button>
             </div>
           )}
         </div>
@@ -154,10 +201,19 @@ export default function App() {
             {messages.length === 0 ? (
               <div className="empty-chat">
                 <div className="bot-icon"><Bot size={28} /></div>
-                <strong>{document ? "Your document is ready!" : "Your AI assistant is ready"}</strong>
-                <p>{document ? "Ask anything about the uploaded PDF." : "Upload a PDF first. Then ask questions and explore its content."}</p>
+                <strong>
+                  {document ? "Your document is ready!" : "Your AI assistant is ready"}
+                </strong>
+                <p>
+                  {document
+                    ? "Ask anything about the uploaded PDF."
+                    : "Upload a PDF first. Then ask questions and explore its content."}
+                </p>
                 {document && (
-                  <button className="suggestion" onClick={() => setQuestion("Summarize this document.")}>
+                  <button
+                    className="suggestion"
+                    onClick={() => setQuestion("Summarize this document.")}
+                  >
                     Summarize this document <span>→</span>
                   </button>
                 )}
@@ -165,35 +221,92 @@ export default function App() {
             ) : (
               messages.map((msg, index) => (
                 <div className={`message ${msg.role}`} key={index}>
-                  <div className="avatar">{msg.role === "assistant" ? <Bot size={17} /> : <User size={17} />}</div>
+                  <div className="avatar">
+                    {msg.role === "assistant"
+                      ? <Bot size={17} />
+                      : <User size={17} />}
+                  </div>
+
                   <div className="message-content">
                     <span>{msg.role === "assistant" ? "DOCUMIND AI" : "YOU"}</span>
                     <p>{msg.text}</p>
+
+                    {msg.role === "assistant" && msg.sources?.length > 0 && (
+                      <div className="sources-section">
+                        <button
+                          className="sources-toggle"
+                          onClick={() => toggleSources(index)}
+                        >
+                          <BookOpen size={16} />
+                          Sources ({msg.sources.length})
+                          {expandedSources[index]
+                            ? <ChevronUp size={16} />
+                            : <ChevronDown size={16} />}
+                        </button>
+
+                        {expandedSources[index] && (
+                          <div className="sources-list">
+                            {msg.sources.map((source, sourceIndex) => (
+                              <div className="source-card" key={sourceIndex}>
+                                <div className="source-header">
+                                  <strong>Chunk {source.chunk}</strong>
+                                  <span>
+                                    Similarity: {(source.score * 100).toFixed(1)}%
+                                  </span>
+                                </div>
+                                <p>{source.text}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))
             )}
-            {asking && <div className="thinking"><Loader2 className="spin" size={17} /> Searching document and generating answer...</div>}
+
+            {asking && (
+              <div className="thinking">
+                <Loader2 className="spin" size={17} />
+                Searching document and generating answer...
+              </div>
+            )}
           </div>
 
           <form className="question-form" onSubmit={handleAsk}>
             <input
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder={document ? "Ask a question about your PDF..." : "Upload a PDF to start asking..."}
+              placeholder={
+                document
+                  ? "Ask a question about your PDF..."
+                  : "Upload a PDF to start asking..."
+              }
               disabled={!document || asking}
             />
-            <button type="submit" disabled={!document || !question.trim() || asking}>
-              {asking ? <Loader2 className="spin" size={18} /> : <Send size={18} />}
+            <button
+              type="submit"
+              disabled={!document || !question.trim() || asking}
+            >
+              {asking
+                ? <Loader2 className="spin" size={18} />
+                : <Send size={18} />}
             </button>
           </form>
-          <p className="chat-note">AI-generated responses can make mistakes. Verify important information against the original document.</p>
+
+          <p className="chat-note">
+            AI-generated responses can make mistakes. Verify important
+            information against the original document.
+          </p>
         </div>
       </section>
 
       {error && <div className="error-message">{error}</div>}
 
-      <footer>BUILT WITH REACT · NODE.JS · GEMINI · RETRIEVAL-AUGMENTED GENERATION</footer>
+      <footer>
+        BUILT WITH REACT · NODE.JS · GEMINI · RETRIEVAL-AUGMENTED GENERATION
+      </footer>
     </main>
   );
 }
