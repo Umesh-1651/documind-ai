@@ -67,6 +67,90 @@ function cosineSimilarity(a, b) {
 
   return dot / (Math.sqrt(normA) * Math.sqrt(normB));
 }
+
+
+function getFriendlyError(error) {
+  const message = String(error?.message || "").toLowerCase();
+
+  if (
+    message.includes("fetch failed") ||
+    message.includes("timeout") ||
+    message.includes("econnreset") ||
+    message.includes("network")
+  ) {
+    return "Unable to connect to Gemini AI. Please try again.";
+  }
+
+  if (
+    message.includes("429") ||
+    message.includes("resource_exhausted") ||
+    message.includes("quota")
+  ) {
+    return "Gemini API rate limit reached. Please wait a moment and try again.";
+  }
+
+  if (message.includes("403") || message.includes("api key")) {
+    return "Gemini API authentication failed. Please check the server API configuration.";
+  }
+
+  return "Something went wrong while processing your request. Please try again.";
+}
+
+// Summarize every document chunk in batches, then combine the results.
+async function summarizeDocument(document) {
+  const batchSize = 5;
+  const batchSummaries = [];
+
+  for (let i = 0; i < document.chunks.length; i += batchSize) {
+    const batch = document.chunks.slice(i, i + batchSize);
+
+    const context = batch
+      .map((chunk) => `[Chunk ${chunk.id}]\n${chunk.text}`)
+      .join("\n\n");
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash-lite",
+      contents: `
+You are DocuMind AI.
+
+Summarize the following sections of a document.
+Capture the important facts, ideas, explanations, and key points.
+Do not invent information.
+Keep the summary concise but informative.
+Mention the supporting chunk numbers.
+
+DOCUMENT SECTIONS:
+${context}
+`,
+    });
+
+    batchSummaries.push(response.text);
+  }
+
+  const finalResponse = await ai.models.generateContent({
+    model: "gemini-3.5-flash-lite",
+    contents: `
+You are DocuMind AI.
+
+Create one clear, well-organized overall summary of this document
+using the section summaries below.
+
+Include:
+1. Main topic
+2. Important concepts and key points
+3. Important conclusions
+
+Do not invent facts.
+Retain chunk references where possible.
+
+SECTION SUMMARIES:
+${batchSummaries.join("\n\n")}
+`,
+  });
+
+  return finalResponse.text;
+}
+
 // Configure PDF upload
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -195,7 +279,7 @@ documents.set(documentId, {
     });
 
   } catch (error) {
-    console.error("PDF extraction error:", error.message);
+    console.error("PDF extraction error:", error);
 
     res.status(500).json({
       error: "Unable to process this PDF.",
@@ -213,7 +297,11 @@ app.post("/api/chat", async (req, res) => {
   try {
     const { documentId, question } = req.body;
 
-    if (!documentId || !question?.trim()) {
+   if (
+  !documentId ||
+  typeof question !== "string" ||
+  !question.trim()
+) {
       return res.status(400).json({
         error: "Document ID and question are required.",
       });
@@ -226,16 +314,39 @@ app.post("/api/chat", async (req, res) => {
         error: "Document not found. Please upload it again.",
       });
     }
+    // Handle full-document summarization separately from RAG retrieval
+const isSummaryRequest =
+  /\b(summarize|summarise|summary)\b/i.test(question);
 
-    const questionEmbedding = await embedText(question);
+if (isSummaryRequest) {
+  const answer = await summarizeDocument(document);
 
-    const relevantChunks = document.chunks
-      .map((chunk) => ({
-        ...chunk,
-        score: cosineSimilarity(questionEmbedding, chunk.embedding),
-      }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 4);
+  return res.json({
+    success: true,
+    answer,
+    sources: document.chunks.map((chunk) => ({
+      chunk: chunk.id,
+      text: chunk.text.slice(0, 250),
+    })),
+  });
+}
+const questionEmbedding = await embedText(question);
+   const relevantChunks = document.chunks
+  .map((chunk) => ({
+    ...chunk,
+    score: cosineSimilarity(questionEmbedding, chunk.embedding),
+  }))
+  .sort((a, b) => b.score - a.score)
+  .filter((chunk) => chunk.score >= 0.45)
+  .slice(0, 4);
+
+if (relevantChunks.length === 0) {
+  return res.json({
+    success: true,
+    answer: "I couldn't find that information in the uploaded document.",
+    sources: [],
+  });
+}
 
     const context = relevantChunks
       .map((chunk) => `[Chunk ${chunk.id}]\n${chunk.text}`)
