@@ -1,0 +1,13 @@
+
+* {
+  box-sizing: border-box;
+}
+html {
+  min-width: 320px;
+  background: #090d18;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
