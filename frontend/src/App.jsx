@@ -118,10 +118,10 @@ export default function App() {
     <main className="app">
       <header className="topbar">
         <a className="brand" href="/">
-          <span className="brand-icon"><FileText size={22} /></span>
+          <span className="brand-icon"><BookOpen size={22} strokeWidth={2.2} /></span>
           <span>DocuMind<span className="brand-ai"> AI</span></span>
         </a>
-        <span className="status"><span /> AI SYSTEM ONLINE</span>
+        <span className="status"><span /> READY TO READ</span>
       </header>
 
       <section className="hero">
@@ -305,8 +305,8 @@ export default function App() {
       {error && <div className="error-message">{error}</div>}
 
       <footer>
-        BUILT WITH REACT · NODE.JS · GEMINI · RETRIEVAL-AUGMENTED GENERATION
-      </footer>
+  DOCUMIND AI · INTELLIGENT DOCUMENT ANALYSIS
+</footer>
     </main>
   );
 }

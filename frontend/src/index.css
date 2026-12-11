@@ -1,13 +1,24 @@
 
+:root {
+  font-family: 'Inter', sans-serif;
+  color: #ffffff;
+  background: #080808;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
 * {
   box-sizing: border-box;
 }
-html {
-  min-width: 320px;
-  background: #090d18;
-}
+
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background: #080808;
+  color: #ffffff;
+}
+
+button {
+  font-family: inherit;
 }
